@@ -1,147 +1,161 @@
-# Lab-07
-Автоматизоване тестування Flask-магазину AVANGARD SHOP: unit та integration-тести API на pytest
-# AVANGARD SHOP
+# AVANGARD SHOP — лабораторна робота № 8
 
-Навчальний вебзастосунок інтернет-магазину комп’ютерної техніки, створений на Flask. Проєкт містить каталог товарів, кошик, оформлення замовлень, адміністративні сторінки та REST API у версіях v1 і v2.
+Навчальний інтернет-магазин техніки на Flask. У цій роботі застосунок контейнеризовано за допомогою Docker: налаштовано production і development середовища, Nginx як reverse proxy, збереження SQLite у named volume, healthcheck, ротацію логів і ручне резервне копіювання.
 
-## Лабораторна робота № 7 — індивідуальні звіти
+## Індивідуальні звіти
 
-| Учасник | Індивідуальний звіт |
+| Учасник | Звіт |
 |---|---|
-| Шульга Андрій Сергійович (Teamlead) | [Звіт Андрія](lab-reports/lab-07-report-andrii.md) |
-| Грицюк Назар Олександрович (Developer) | [Звіт Назара](lab-reports/lab-07-report-nazar.md) |
-| Смоляр Орест Миколайович (QA) | [Звіт Ореста](lab-reports/lab-07-report-orest.md) |
+| Шульга Андрій Сергійович (Teamlead) | [Звіт Андрія](lab-reports/lab-08-report-andrii.md) |
+| Грицюк Назар Олександрович (Developer) | [Звіт Назара](lab-reports/lab-08-report-nazar.md) |
+| Смоляр Орест Миколайович (QA) | [Звіт Ореста](lab-reports/lab-08-report-orest.md) |
 
-Лабораторна присвячена автоматизованому тестуванню Flask-застосунку за допомогою pytest. Підготовлено unit-тести для перевірки логіки та інтеграційні тести REST API з окремою тимчасовою SQLite-базою. Підсумковий запуск завершився успішно: **31 тест пройшов** — 22 unit-сценарії та 9 інтеграційних. Загальне покриття вимірюваного коду становить **63%**. Повний перелік сценаріїв, результати, покриття й скриншоти наведені у [звіті про тестування](TESTING.md).
+## Архітектура
 
-## Можливості
+~~~mermaid
+flowchart LR
+    Browser[Браузер :8080] --> Nginx[Nginx reverse proxy]
+    Nginx -->|HTTP| Flask[Flask + Gunicorn :5000]
+    Flask --> SQLite[(SQLite named volume)]
+    Dev[Режим розробки :5000] --> FlaskDev[Flask development server]
+    FlaskDev --> DevDB[(Окремий SQLite volume)]
+~~~
 
-- перегляд каталогу, категорій і сторінок магазину;
-- пошук і фільтрація товарів за назвою та категорією;
-- додавання товарів до кошика й оформлення замовлення;
-- адміністрування товарів, клієнтів, замовлень, відгуків і промокодів;
-- REST API для товарів і замовлень із версіями v1 та v2;
-- інтерактивна сторінка демонстрації API за адресою `/api-demo`;
-- автоматизовані unit- та інтеграційні тести на pytest.
+У production браузер звертається до Nginx. Nginx обслуговує статичні файли та передає інші запити Flask-застосунку, запущеному через Gunicorn. SQLite зберігається у named volume. Режим розробки має окрему конфігурацію й окремий volume бази.
 
-## Технології
+## Передумови
 
-- Python 3.14.7 — середовище, у якому проєкт перевірено;
-- Flask 3.1;
-- SQLite;
-- pytest і pytest-cov;
-- Flasgger для сторінки документації API.
+- Docker Desktop із запущеним Docker Engine;
+- Docker Compose v2, команда docker compose;
+- Git для отримання репозиторію.
 
-## Запуск локально
+## Швидкий запуск production
 
-Команди нижче наведені для PowerShell у Windows. Запускайте їх із кореневої теки проєкту.
+Виконуйте команди в PowerShell з кореневої теки проєкту.
 
-1. Створіть і активуйте віртуальне середовище:
+1. Створіть локальний файл змінних середовища:
 
-   ```powershell
-   py -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
+   ~~~powershell
+   Copy-Item .env.example .env
+   ~~~
 
-2. Встановіть залежності:
+2. Відкрийте .env і задайте власне довге випадкове значення SECRET_KEY. Не додавайте .env до Git.
+3. Зберіть образи та запустіть сервіси:
 
-   ```powershell
-   python -m pip install -r requirements.txt
-   ```
+   ~~~powershell
+   docker compose up --build -d
+   ~~~
 
-3. Запустіть застосунок:
+4. Відкрийте сайт: [http://localhost:8080](http://localhost:8080).
 
-   ```powershell
-   python app.py
-   ```
+Сервіс web запускає застосунок через Gunicorn, а nginx приймає зовнішні HTTP-запити. Nginx чекає, поки web пройде перевірку готовності.
 
-Після запуску відкрийте `http://127.0.0.1:5000/`. Під час першого запуску Flask ініціалізує таблиці та демонстраційні дані в SQLite.
+## Режим розробки
 
-## Сторінки
+Для Flask development server, прямого порту 5000 та монтування файлів проєкту запустіть окрему конфігурацію:
 
-| Адреса | Призначення |
-|---|---|
-| `/` | Головна сторінка магазину |
-| `/catalog` | Каталог товарів |
-| `/categories` | Сторінка категорій |
-| `/api-demo` | Демонстрація REST API |
-| `/about` | Інформація про магазин |
-| `/contacts` | Контактна інформація та форма зворотного зв’язку |
-| `/apidocs/` | Інтерактивна документація REST API |
+~~~powershell
+docker compose -f compose.dev.yaml up --build
+~~~
 
-## REST API
+Відкрийте [http://localhost:5000](http://localhost:5000). Development-конфігурація використовує окремий volume sqlite_data_dev, тож її база ізольована від production.
 
-Для кожного маршруту нижче доступні обидві версії: замініть `/v1/` на `/v2/` у шляху. Відповідь v1 повертає дані напряму; v2 додає обгортку з полями `version` і `data`. Помилки повертають HTTP-статус і опис проблеми.
+Зупинити development-сервіси: Ctrl+C або команда нижче, якщо вони запущені у фоні:
 
-### Товари
+~~~powershell
+docker compose -f compose.dev.yaml down
+~~~
 
-| Метод | Шлях | Дія |
+## Змінні середовища
+
+| Змінна | Призначення | Значення |
 |---|---|---|
-| `GET` | `/api/v1/products` або `/api/v2/products` | Список товарів; необов’язкові параметри `q` і `category` |
-| `GET` | `/api/v1/products/{product_id}` або `/api/v2/products/{product_id}` | Отримати товар за ID |
-| `POST` | `/api/v1/products` або `/api/v2/products` | Створити товар |
-| `PUT` | `/api/v1/products/{product_id}` або `/api/v2/products/{product_id}` | Повністю оновити товар |
-| `DELETE` | `/api/v1/products/{product_id}` або `/api/v2/products/{product_id}` | Видалити товар |
+| SECRET_KEY | Секретний ключ Flask для підпису сесій | Задайте у .env |
+| DATABASE | Шлях до файла SQLite у контейнері | /app/data/database.db |
+| FLASK_DEBUG | Режим налагодження Flask | 0 для production, 1 у dev |
+| HTTP_PORT | Порт Nginx на комп’ютері | 8080; можна задати HTTP_PORT=8081 у .env |
 
-Для створення або оновлення товару потрібні поля `category`, `name` і `price`. Поля `description`, `specifications` та `image_url` необов’язкові. Дозволені категорії: `Ноутбук`, `Стаціонарний ПК`, `Приставка`.
+Compose-файли задають шлях до SQLite та режим Flask для відповідного середовища. .env.example містить шаблон локальних змінних. Не використовуйте демонстраційний SECRET_KEY у реальному розгортанні.
 
-### Замовлення
+## Стан сервісів і логи
 
-| Метод | Шлях | Дія |
-|---|---|---|
-| `GET` | `/api/v1/orders` або `/api/v2/orders` | Список замовлень; необов’язковий параметр `status` |
-| `GET` | `/api/v1/orders/{order_id}` або `/api/v2/orders/{order_id}` | Замовлення з переліком товарів |
-| `POST` | `/api/v1/orders` або `/api/v2/orders` | Створити замовлення |
-| `PATCH` | `/api/v1/orders/{order_id}` або `/api/v2/orders/{order_id}` | Змінити статус замовлення |
+~~~powershell
+docker compose ps
+docker compose logs -f web nginx
+~~~
 
-У запиті на створення замовлення передаються `customer_name`, `email`, `address` і список `items` з ID товару та кількістю. Необов’язкове поле `promo_code` застосовує активний промокод. Для зміни статусу передайте JSON-об’єкт із полем `status`.
+Перевірка застосунку доступна за адресою /health і підтверджує доступність застосунку та SQLite. У production для web налаштовано healthcheck і політику перезапуску unless-stopped. Для контейнерів налаштовано ротацію json-file логів з обмеженням розміру й кількості файлів.
 
-## Тестування
+## SQLite: збереження, резервування та відновлення
 
-Усі тести працюють із Flask test client і окремою тимчасовою SQLite-базою. Робоча база `db.sqlite` не використовується тестами.
+Production-база розташована у named volume sqlite_data, а не у файловій системі контейнера. Резервна копія створюється SQLite backup API, перевіряється через PRAGMA integrity_check і за замовчуванням зберігається в /app/data/backups у тому самому volume.
 
-Активуйте `.venv`, після чого запустіть весь набір:
+Створити резервну копію під час роботи застосунку:
 
-```powershell
+~~~powershell
+docker compose exec web python scripts/manage_database.py backup
+~~~
+
+Скрипт виведе шлях і назву файла. Для збереження копії поза Docker volume скопіюйте її у теку на комп’ютері:
+
+~~~powershell
+New-Item -ItemType Directory -Force backups
+docker compose cp web:/app/data/backups/НАЗВА_ФАЙЛА.sqlite3 ./backups/
+~~~
+
+Якщо файл резервної копії збережений на комп’ютері, скопіюйте його назад у volume, поки web працює:
+
+~~~powershell
+docker compose exec web mkdir -p /app/data/backups
+docker compose cp ./backups/НАЗВА_ФАЙЛА.sqlite3 web:/app/data/backups/
+~~~
+
+Потім зупиніть Flask, відновіть копію і запустіть сервіс знову:
+
+~~~powershell
+docker compose stop web
+docker compose run --rm --no-deps web python scripts/manage_database.py restore /app/data/backups/НАЗВА_ФАЙЛА.sqlite3
+docker compose start web
+~~~
+
+Перед заміною скрипт автоматично створює копію поточної бази з префіксом pre-restore. Файл відновлюється лише після перевірки цілісності. Зберігайте копії також поза Docker volume: видалення volume знищить і файли всередині нього. Команда docker compose down -v видаляє volumes; для звичайної зупинки використовуйте docker compose down без -v.
+
+## Запуск тестів
+
+Тести з попередньої лабораторної можна запускати локально у віртуальному середовищі. Залежності для розробки встановлюються окремо від production-залежностей:
+
+~~~powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
 python -m pytest -v
-```
+~~~
 
-Запуск із вимірюванням покриття:
+## Усунення типових проблем
 
-```powershell
-python -m pytest -v --cov=app --cov=models --cov=routes --cov-report=term-missing
-```
+- **Команда docker не розпізнається.** Запустіть Docker Desktop і дочекайтеся готовності Docker Engine. Після встановлення перезапустіть термінал.
+- **Порт 8080 зайнятий.** Додайте HTTP_PORT=8081 до .env, перезапустіть Compose і відкрийте http://localhost:8081.
+- **Сайт показує 502 Bad Gateway.** Перевірте docker compose ps та docker compose logs web nginx. Переконайтеся, що web має стан healthy.
+- **Зміни коду не з’явилися у production.** Перезберіть образ командою docker compose up --build -d. У development файли проєкту монтуються безпосередньо.
+- **Застосунок не може відкрити базу.** Перевірте змінну DATABASE і підключення volume sqlite_data до /app/data. Для пошкодженої бази відновіть перевірену резервну копію.
 
-Поточний результат: **31 тест пройшов**. Покриття API-модулів становить 92% для товарів, 92% для замовлень і 100% для спільних API-відповідей. Загальне покриття вимірюваного коду — 63%.
+## Основні файли
 
-Детальний перелік сценаріїв, результати та скриншоти наведені у [TESTING.md](TESTING.md).
-
-### Скріншоти тестування
-
-![Успішний запуск усіх тестів](lab-reports/screenshots/Test-report/lab07-tests-run.png)
-
-![Звіт покриття коду](lab-reports/screenshots/Test-report/lab07-coverage-report.png)
-
-## Структура проєкту
-
-| Файл або тека | Вміст |
+| Файл або тека | Призначення |
 |---|---|
-| `app.py` | Створення Flask-застосунку та реєстрація маршрутів |
-| `models.py` | Робота з SQLite і моделями даних |
-| `routes/` | Маршрути магазину, адміністративної панелі та REST API |
-| `templates/` | HTML-шаблони сторінок |
-| `static/` | CSS, JavaScript і зображення |
-| `tests/` | Unit- та інтеграційні тести |
-| `pytest.ini` | Налаштування pytest |
-| `TESTING.md` | Опис тестових сценаріїв і звіт покриття |
-| `lab-reports/` | Індивідуальні звіти та скриншоти лабораторної роботи |
+| Dockerfile | Багатоетапна збірка на slim-образі; production запускається непривілейованим користувачем через Gunicorn |
+| compose.yaml | Production-сервіси Flask і Nginx, healthcheck, named volume, restart policy та ротація логів |
+| compose.dev.yaml | Development-конфігурація з Flask server, монтуванням коду й окремою базою |
+| nginx.conf | Reverse proxy до Flask і обслуговування статичних файлів |
+| scripts/manage_database.py | Ручне створення та відновлення SQLite backup |
+| .env.example | Шаблон локальних змінних середовища |
+| requirements.txt | Production-залежності |
+| requirements-dev.txt | Інструменти розробки й тестування |
+| app.py, models.py, routes/ | Flask-застосунок, моделі та маршрути |
+| lab-reports/ | Індивідуальні звіти |
 
-## Команда проєкту
+## Розподіл внеску
 
-- **Шульга Андрій Сергійович** — Team Lead; тести перевірки даних і створення/отримання замовлень, оновлення скриншота фінального запуску.
-- **Грицюк Назар Олександрович** — Developer; тести валідації та API товарів, підготовка звіту тестування.
-- **Смоляр Орест Миколайович** — QA; тести форматів API-відповідей, списку замовлень і зміни статусів, документація запуску та результатів у `TESTING.md`.
-
-## Лабораторна робота
-
-Лабораторна робота №7 присвячена автоматизованому тестуванню Flask-застосунку за допомогою pytest: перевіряються окремі функції та взаємодія API з тестовою базою даних.
+- **Грицюк Назар Олександрович** — підготовка Flask-застосунку й багатоетапного Docker-образу.
+- **Шульга Андрій Сергійович** — Compose-конфігурації та Nginx reverse proxy.
+- **Смоляр Орест Миколайович** — скрипт резервування/відновлення SQLite та документація.
