@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from datetime import datetime
 
 from flasgger import Swagger
@@ -12,11 +13,17 @@ from routes.api_products import api_products_bp
 
 app = Flask(__name__)
 
-app.config['DATABASE'] = os.environ.get(
+database_path = os.environ.get(
     'DATABASE',
-    os.path.join(app.root_path, 'db.sqlite')
+    os.path.join(app.root_path, 'db.sqlite'),
 )
-app.secret_key = os.environ.get('SECRET_KEY', 'dev-only-change-me')
+os.makedirs(os.path.dirname(os.path.abspath(database_path)), exist_ok=True)
+
+app.config['DATABASE'] = database_path
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-only-change-me')
+app.config['DEBUG'] = os.environ.get('FLASK_DEBUG', '0').strip().lower() in {
+    '1', 'true', 'yes', 'on'
+}
 
 app.teardown_appcontext(models.close_db)
 
@@ -79,6 +86,17 @@ def home():
     return render_template('index.html')
 
 
+@app.get('/health')
+def health():
+    """Report application and SQLite availability for container health checks."""
+    try:
+        models.get_db().execute('SELECT 1')
+    except sqlite3.Error:
+        return {'status': 'unhealthy', 'database': 'unavailable'}, 503
+
+    return {'status': 'healthy', 'database': 'connected'}, 200
+
+
 @app.route('/api-demo')
 def api_demo():
     """Сторінка для демонстрації клієнтської роботи з REST API."""
@@ -99,4 +117,9 @@ def about():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, use_reloader=False)
+    app.run(
+        host='0.0.0.0',
+        port=int(os.environ.get('PORT', '5000')),
+        debug=app.config['DEBUG'],
+        use_reloader=False,
+    )
