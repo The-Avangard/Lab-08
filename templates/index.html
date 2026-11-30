@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Головна | AVANGARD SHOP{% endblock %}
+
+{% block content %}
+<section class="home-page" aria-labelledby="home-title">
+    <h1 id="home-title" class="home-visually-hidden">AVANGARD SHOP — техніка для роботи, навчання та ігор</h1>
+    <div class="home-banner-wrap">
+        <img
+            class="home-banner"
+            src="{{ url_for('static', filename='images/avangard-banner.png') }}"
+            alt="AVANGARD SHOP — комп’ютери, ноутбуки та техніка для роботи, навчання й ігор"
+            fetchpriority="high"
+        >
+        <a class="button home-button" href="{{ url_for('shop.catalog') }}">
+            Переглянути каталог <span aria-hidden="true">→</span>
+        </a>
+    </div>
+</section>
+
+<section class="home-categories" aria-labelledby="popular-categories-title">
+    <div class="home-category-heading">
+        <div>
+            <p class="home-section-kicker">ОБЕРИ СВОЮ ТЕХНІКУ</p>
+            <h2 id="popular-categories-title">Популярні категорії</h2>
+        </div>
+        <a class="home-category-all" href="{{ url_for('categories') }}">
+            Усі категорії <span aria-hidden="true">→</span>
+        </a>
+    </div>
+
+    <nav class="home-links" aria-label="Категорії техніки">
+        <a class="home-category-card" href="{{ url_for('shop.catalog', category='Приставка') }}">
+            <span class="home-category-photo-frame">
+                <img src="{{ url_for('static', filename='images/home-category-consoles.png') }}" alt="" loading="lazy">
+            </span>
+            <span class="home-category-details">
+                <span class="home-category-copy">
+                    <span class="home-category-name">Приставки</span>
+                    <span class="home-category-caption">Консолі для гри й відпочинку</span>
+                </span>
+                <span class="home-category-arrow" aria-hidden="true">→</span>
+            </span>
+        </a>
+        <a class="home-category-card" href="{{ url_for('shop.catalog', category='Стаціонарний ПК') }}">
+            <span class="home-category-photo-frame">
+                <img src="{{ url_for('static', filename='images/home-category-computers.png') }}" alt="" loading="lazy">
+            </span>
+            <span class="home-category-details">
+                <span class="home-category-copy">
+                    <span class="home-category-name">Комп’ютери</span>
+                    <span class="home-category-caption">Потужність для роботи та ігор</span>
+                </span>
+                <span class="home-category-arrow" aria-hidden="true">→</span>
+            </span>
+        </a>
+        <a class="home-category-card" href="{{ url_for('shop.catalog', category='Ноутбук') }}">
+            <span class="home-category-photo-frame">
+                <img src="{{ url_for('static', filename='images/home-category-laptops.png') }}" alt="" loading="lazy">
+            </span>
+            <span class="home-category-details">
+                <span class="home-category-copy">
+                    <span class="home-category-name">Ноутбуки</span>
+                    <span class="home-category-caption">Мобільність для будь-яких задач</span>
+                </span>
+                <span class="home-category-arrow" aria-hidden="true">→</span>
+            </span>
+        </a>
+    </nav>
+</section>
+{% endblock %}
