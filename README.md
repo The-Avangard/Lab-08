@@ -31,7 +31,14 @@ flowchart LR
 
 ## Швидкий запуск production
 
-Виконуйте команди в PowerShell з кореневої теки проєкту.
+Виконуйте команди в PowerShell. Спершу отримайте проєкт і перейдіть у його теку:
+
+~~~powershell
+git clone https://github.com/The-Avangard/Lab-08.git
+Set-Location Lab-08
+~~~
+
+Якщо репозиторій уже відкритий у VS Code, починайте з наступного кроку в його кореневій теці.
 
 1. Створіть локальний файл змінних середовища:
 
@@ -49,6 +56,19 @@ flowchart LR
 4. Відкрийте сайт: [http://localhost:8080](http://localhost:8080).
 
 Сервіс web запускає застосунок через Gunicorn, а nginx приймає зовнішні HTTP-запити. Nginx чекає, поки web пройде перевірку готовності.
+
+## Образ і причини вибору конфігурації
+
+Фінальний образ `lab-08-web:latest` побудовано з `python:3.13-slim` у два етапи: `builder` встановлює production-залежності, `runtime` отримує готове віртуальне середовище та код. У Dockerfile список залежностей копіюється до коду, тому шар встановлення пакетів можна повторно використати при зміні лише файлів застосунку. `.dockerignore` не передає в контекст збірки локальне середовище, базу, кеші й `.env`. Gunicorn працює від непривілейованого користувача.
+
+**Виміряний розмір 02.12.2026:** `261 349 718` байт, або **261,35 MB** у Docker Desktop. Це розмір саме зібраного `lab-08-web:latest`, а не заявлене скорочення відносно іншого образу. Перевірити на своєму комп’ютері:
+
+~~~powershell
+docker image inspect lab-08-web:latest --format '{{.Size}}'
+docker images lab-08-web
+~~~
+
+SQLite розміщено у named volume, бо файл бази має переживати заміну контейнера. Production і development використовують різні volumes, щоб їхні дані не змішувалися. Nginx є єдиною зовнішньою точкою входу production і сам обслуговує статичні файли.
 
 ## Режим розробки
 
@@ -75,7 +95,7 @@ docker compose -f compose.dev.yaml down
 | FLASK_DEBUG | Режим налагодження Flask | 0 для production, 1 у dev |
 | HTTP_PORT | Порт Nginx на комп’ютері | 8080; можна задати HTTP_PORT=8081 у .env |
 
-Compose-файли задають шлях до SQLite та режим Flask для відповідного середовища. .env.example містить шаблон локальних змінних. Не використовуйте демонстраційний SECRET_KEY у реальному розгортанні.
+Compose-файли задають шлях до SQLite та режим Flask для відповідного середовища. Файл [.env.example](.env.example) містить шаблон локальних змінних. Не використовуйте демонстраційний SECRET_KEY у реальному розгортанні.
 
 ## Стан сервісів і логи
 
@@ -85,6 +105,18 @@ docker compose logs -f web nginx
 ~~~
 
 Перевірка застосунку доступна за адресою /health і підтверджує доступність застосунку та SQLite. У production для web налаштовано healthcheck і політику перезапуску unless-stopped. Для контейнерів налаштовано ротацію json-file логів з обмеженням розміру й кількості файлів.
+
+### Підтверджені результати запуску
+
+Перевірка 02.12.2026: `web` і `nginx` запущені, `web` має стан `healthy`; головна сторінка, каталог, демо API і статичний CSS відповідають HTTP 200. `/health` повернув `{"database":"connected","status":"healthy"}`. У Docker Desktop видно образ `lab-08-web` і volume `lab-08_sqlite_data`.
+
+Чотири скриншоти цих результатів додано до репозиторію [комітом Андрія 3be1556](https://github.com/The-Avangard/Lab-08/commit/3be1556).
+
+![Сервіси і логи у Docker Desktop](lab-reports/screenshots/Docker-report/docker-containers-logs.png)
+
+| Образи | SQLite volume | Health check |
+|---|---|---|
+| ![Розмір образу](lab-reports/screenshots/Docker-report/docker-images.png) | ![Named volume](lab-reports/screenshots/Docker-report/docker-volumes.png) | ![Відповідь health](lab-reports/screenshots/Docker-report/health-check.png) |
 
 ## SQLite: збереження, резервування та відновлення
 
@@ -157,5 +189,9 @@ python -m pytest -v
 ## Розподіл внеску
 
 - **Грицюк Назар Олександрович** — підготовка Flask-застосунку й багатоетапного Docker-образу.
-- **Шульга Андрій Сергійович** — Compose-конфігурації та Nginx reverse proxy.
+- **Шульга Андрій Сергійович** — Compose-конфігурації, Nginx reverse proxy та коміт зі скриншотами результатів.
 - **Смоляр Орест Миколайович** — скрипт резервування/відновлення SQLite та документація.
+
+## Висновок
+
+Команда контейнеризувала Flask-магазин і налаштувала запуск двох production-сервісів однією командою Compose. Перевірка підтвердила роботу Nginx, Gunicorn, SQLite та healthcheck. Багатоетапний slim-образ має виміряний розмір 261,35 MB; named volume зберігає дані після пересоздання контейнера, а backup-скрипт дає змогу створити й відновити перевірену копію. Для надійного зберігання резервні копії слід також виносити за межі Docker volume.
